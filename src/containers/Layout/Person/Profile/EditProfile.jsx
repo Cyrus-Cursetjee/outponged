@@ -258,6 +258,7 @@ const editProfile = () => {
 
     try {
       const { credentials } = await fetchAuthSession();
+      if (!credentials) throw new Error("Sign in to upload a profile photo.");
       const s3 = new S3Client({
         credentials,
         region: "us-east-1",
@@ -266,9 +267,10 @@ const editProfile = () => {
       const params = {
         Bucket: "outponged-profile-pic",
         Key: filename,
-        Body: file,
+        // Give the SDK bytes for its checksum instead of a browser File stream.
+        Body: new Uint8Array(await file.arrayBuffer()),
         ContentType: file.type,
-        ACL: "public-read", // allows public access to image
+        IfNoneMatch: "*",
       };
 
       // Upload to S3

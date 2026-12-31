@@ -161,12 +161,12 @@ const post = () => {
     try {
       const fileKey = `${Date.now()}_${file.name}`;
 
-      // Upload to Amplify Storage (adjust level if needed)
       await uploadData({
         path: `public/${fileKey}`,
         data: file,
         options: {
           contentType: file.type,
+          preventOverwrite: true,
         },
       }).result;
 
