@@ -56,20 +56,21 @@ flowchart TB
 
 ## Prerequisites
 
-- **Node.js** >= 20.19.0
-- **npm** >= 10.x
+- **Node.js** 24 LTS (see [`.nvmrc`](.nvmrc))
+- **npm** 11.x
 - AWS Account with Amplify, S3, and Cognito configured
 - MongoDB Atlas account and connection string
 
 ## Local Development
 
 ```bash
-git clone https://github.com/yourusername/outponged.git
+git clone https://github.com/Cyrus-Cursetjee/outponged.git
 cd outponged
 ```
 
 ```bash
-npm install
+nvm install
+npm ci
 npm start
 ```
 

@@ -4,10 +4,9 @@ import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
 import { makeStyles } from "../../../../makeStyles";
 import TextField from "@mui/material/TextField";
-import PropTypes from "prop-types";
 import React, { useContext, useEffect, useState } from "react";
+import { PatternFormat } from "react-number-format";
 import { useHistory } from "react-router-dom";
-import MaskedInput from "react-text-mask";
 import { API_URL } from "../../../../api-url";
 import { authenticatedFetch } from "../../../../api-client";
 import { Context } from "../../../../Context";
@@ -71,41 +70,6 @@ const useStyles = makeStyles((theme) => ({
     textAlign: "center",
   },
 }));
-
-function TextMaskCustom(props) {
-  const { inputRef, ...other } = props;
-
-  return (
-    <MaskedInput
-      {...other}
-      ref={(ref) => {
-        inputRef(ref ? ref.inputElement : null);
-      }}
-      mask={[
-        "(",
-        /[1-9]/,
-        /\d/,
-        /\d/,
-        ")",
-        " ",
-        /\d/,
-        /\d/,
-        /\d/,
-        "-",
-        /\d/,
-        /\d/,
-        /\d/,
-        /\d/,
-      ]}
-      placeholderChar={"\u2000"}
-      showMask
-    />
-  );
-}
-
-TextMaskCustom.propTypes = {
-  inputRef: PropTypes.func.isRequired,
-};
 
 /**
  * Form to edit a user's profile
@@ -174,8 +138,10 @@ const editProfile = () => {
     },
     PHONE_NUMBER: {
       propName: "phoneNumber",
-      isValid: true,
-      validate: (phoneNumber) => phoneNumber.trim().length === 14,
+      isValid:
+        !newPersonState?.phoneNumber ||
+        newPersonState.phoneNumber === origPersonState?.phoneNumber ||
+        /^\([1-9]\d{2}\) \d{3}-\d{4}$/.test(newPersonState.phoneNumber),
     },
     PICTURE_URL: {
       propName: "pictureUrl",
@@ -405,22 +371,22 @@ const editProfile = () => {
                 fullWidth
               />
 
-              <TextField
+              <PatternFormat
+                customInput={TextField}
                 id="phone-number"
                 label="Phone Number"
-                // defaultValue={origPersonState.phoneNumber}
-                value={newPersonState?.phoneNumber ?? ""}
-                onInput={(e) =>
-                  updateNewPersonState(
-                    ATTRIB.PHONE_NUMBER,
-                    e.target.value.trim().substring(0, 14)
-                  )
-                }
                 name="Phone Number"
-                error={!ATTRIB.PHONE_NUMBER.isValid} //
-                InputProps={{
-                  inputComponent: TextMaskCustom,
+                format="(###) ###-####"
+                mask={"\u2000"}
+                allowEmptyFormatting
+                isAllowed={({ value }) => !value.startsWith("0")}
+                value={newPersonState?.phoneNumber ?? ""}
+                onValueChange={({ value, formattedValue }, { source }) => {
+                  if (source === "event") {
+                    updateNewPersonState(ATTRIB.PHONE_NUMBER, value ? formattedValue : "");
+                  }
                 }}
+                error={!ATTRIB.PHONE_NUMBER.isValid}
                 fullWidth
               />
 
