@@ -16,60 +16,43 @@ It connects the global table tennis community through player profiles, club list
 
 ## Architecture
 
-OutPonged UI (React + Material-UI)
-        ↓
-  OutPonged Service (Node.js/Express API)
-        ↓
-       MongoDB (Atlas)
-        ↓
-   AWS S3 (media storage)
-
-- **Frontend**: React 18, Material UI 5, Vite, and AWS Amplify for auth/storage
-- **Backend**: Node.js + Express API (REST endpoints for players, clubs, posts)
-- **Database**: MongoDB Atlas for persistent storage
-- **Media**: AWS S3 buckets for user-uploaded images
-- **Auth**: AWS Cognito for secure login with Google OAuth
-
 ```mermaid
-flowchart LR
-    subgraph OutPonged Frontend
-        browser[Web Browser - React App MaterialUI Router Context]
-    end
+flowchart TB
+    accTitle: OutPonged production architecture
+    accDescr: Amplify Hosting delivers the React app. The browser uses a Cognito user pool for sign-in, an identity pool for S3 credentials, and API Gateway for JSON requests. Media moves directly between the browser and two S3 buckets. Lambda runs Express and uses Mongoose to access MongoDB Atlas.
 
-    subgraph OutPonged Backend
-        api[OutPonged REST API - NodeJS Express]
-        db[(MongoDB Atlas Profiles Clubs Posts)]
-    end
+    host["AWS Amplify Hosting<br/>CloudFront CDN"] -->|Serves the Vite build| app("React 18 in the browser<br/>Material UI 5 · Amplify JS")
 
-    subgraph ThirdParty[Third Party Services]
-        google[(Google OAuth GAPI)]
-        amplify[(AWS Amplify Auth Cognito)]
-        s3[(AWS S3 Media Storage)]
-    end
+    app <-->|OAuth code flow| users["Cognito user pool<br/>Issues ID tokens"]
+    users <-->|Federated sign-in| google["Google"]
+    app <-->|ID token exchange| identity["Cognito identity pool<br/>AWS credentials for S3"]
+    app <-->|HTTPS · JSON| gateway["Amazon API Gateway<br/>HTTP API"]
+    app <-->|Uploads and reads| media[("Amazon S3<br/>Post media bucket<br/>Profile photo bucket")]
 
-    %% Authentication Flow
-    browser -- Login with Google --> google
-    google -- ID Token --> browser
-    browser -- Send Google Token --> amplify
-    amplify -- AWS Credentials Session --> browser
+    gateway -->|Lambda proxy| api["AWS Lambda · Node.js 22<br/>Express verifies ID tokens"]
+    users -.->|Public signing keys| api
+    api -.->|Read on cold start| config["SSM Parameter Store<br/>Encrypted MongoDB URI"]
+    api <-->|Mongoose pool| db[("MongoDB Atlas<br/>person · club · post<br/>follow · postingLike")]
+    api -.->|Logs and metrics| cw["Amazon CloudWatch<br/>Lambda alarms"]
 
-    %% Profile Flow
-    browser -- POST /person email --> api
-    api -- Insert or Query Profile --> db
-    db -- Profile Data --> api
-    api -- Profile JSON --> browser
-
-    %% Search Flow
-    browser -- GET /person list --> api
-    api -- Query Users --> db
-    db -- User List --> api
-    api -- Suggestions JSON --> browser
-
-    %% Media Flow
-    browser -- Upload Fetch Images --> s3
-
+    classDef client fill:#ba0018,color:#fff,stroke:#910014
+    classDef service fill:#e5f0ff,color:#183454,stroke:#5781ad
+    classDef auth fill:#f1ebfc,color:#4e3375,stroke:#8962ba
+    classDef data fill:#e3f5ee,color:#104838,stroke:#408a74
+    classDef support fill:#f5f6f8,color:#344456,stroke:#8895a4
+    class app client
+    class host,gateway,api service
+    class users,identity,google auth
+    class db,media data
+    class config,cw support
 ```
 
+[View full-size diagram (PNG)](outponged_architecture.png)
+
+- **Sign-in** starts in Cognito’s hosted UI, where users can choose Google. `POST /person` uses the ID token’s `sub` and `email` claims to link an existing profile or create one.
+- **Guests** can browse public profiles, clubs, and the feed. For protected requests, the [API client](src/api-client.js) sends a Cognito ID token as a bearer token. Express checks ownership or administrator permissions as needed.
+- **Uploads** go directly from the browser to S3 using temporary AWS credentials. The API saves the [post media key](src/containers/Layout/Post/Post.jsx) in `post.fileUrl` and the [profile photo URL](src/containers/Layout/Person/Profile/EditProfile.jsx) in `person.pictureUrl`.
+- **MongoDB Atlas** stores posts and comments in the same `post` collection. Lambda reuses its database connections across requests.
 
 ## Prerequisites
 
